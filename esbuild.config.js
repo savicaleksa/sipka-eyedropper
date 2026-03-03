@@ -10,9 +10,10 @@ if (!fs.existsSync(distDir)) {
 }
 
 fs.copyFileSync('src/manifest.json', path.join(distDir, 'manifest.json'));
+fs.copyFileSync('src/options.html', path.join(distDir, 'options.html'));
 
 const buildOptions = {
-  entryPoints: ['src/background.ts', 'src/contentScript.ts'],
+  entryPoints: ['src/background.ts', 'src/contentScript.ts', 'src/options.ts'],
   bundle: true,
   outdir: 'dist',
   format: 'iife',

@@ -1,18 +1,8 @@
-interface StartPickingMessage {
-  type: 'START_PICKING';
-  payload: {
-    screenshot: string;
-  };
-}
+import { formatColor, getStoredFormat, hexToRgb, RGB } from './utils/color';
 
 interface Message {
   type: string;
   payload?: unknown;
-}
-
-interface Point {
-  x: number;
-  y: number;
 }
 
 const MAGNIFIER_SIZE = 120;
@@ -30,10 +20,14 @@ let mouseMoveHandler: ((e: MouseEvent) => void) | null = null;
 let clickHandler: ((e: MouseEvent) => void) | null = null;
 let keydownHandler: ((e: KeyboardEvent) => void) | null = null;
 
-function handleMessage(message: Message): void {
+async function handleMessage(message: Message): Promise<void> {
   if (message.type === 'START_PICKING') {
-    const payload = message.payload as { screenshot: string };
-    startPicking(payload.screenshot);
+    const payload = message.payload as { screenshot: string } | undefined;
+    if (payload?.screenshot) {
+      startPicking(payload.screenshot);
+    } else {
+      await pickWithEyeDropper();
+    }
   }
 }
 
@@ -44,6 +38,39 @@ chrome.runtime.onMessage.addListener(
     return true;
   }
 );
+
+async function pickWithEyeDropper(): Promise<void> {
+  if (!('EyeDropper' in window)) {
+    await pickWithFallback();
+    return;
+  }
+
+  try {
+    const format = await getStoredFormat();
+    const eyeDropper = new window.EyeDropper();
+    const result = await eyeDropper.open();
+    const hexColor = result.sRGBHex.toUpperCase();
+
+    const rgb = hexToRgb(hexColor);
+    const formattedColor = rgb ? formatColor(rgb, format) : hexColor;
+
+    await navigator.clipboard.writeText(formattedColor);
+    showTooltip(formattedColor, hexColor, window.innerWidth / 2, window.innerHeight / 2);
+  } catch {
+    await pickWithFallback();
+  }
+}
+
+async function pickWithFallback(): Promise<void> {
+  try {
+    const response = await chrome.runtime.sendMessage({ type: 'CAPTURE_SCREEN' });
+    if (response?.screenshot) {
+      startPicking(response.screenshot);
+    }
+  } catch (error) {
+    console.error('Fallback picking failed:', error);
+  }
+}
 
 function startPicking(screenshotDataUrl: string): void {
   if (isPicking) {
@@ -271,8 +298,9 @@ function pickColor(screenX: number, screenY: number): void {
   const imageData = screenshotCtx.getImageData(x, y, 1, 1);
   const [r, g, b] = imageData.data;
 
-  const hex = rgbToHex({ r, g, b });
-  copyToClipboard(hex, screenX, screenY);
+  const rgb: RGB = { r, g, b };
+  const hex = rgbToHex(rgb);
+  copyToClipboard(rgb, hex, screenX, screenY);
 }
 
 function rgbToHex(rgb: { r: number; g: number; b: number }): string {
@@ -283,17 +311,19 @@ function rgbToHex(rgb: { r: number; g: number; b: number }): string {
   return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`.toUpperCase();
 }
 
-async function copyToClipboard(hex: string, x: number, y: number): Promise<void> {
+async function copyToClipboard(rgb: RGB, hex: string, x: number, y: number): Promise<void> {
   try {
-    await navigator.clipboard.writeText(hex);
-    showTooltip(hex, x, y);
+    const format = await getStoredFormat();
+    const formattedColor = formatColor(rgb, format);
+    await navigator.clipboard.writeText(formattedColor);
+    showTooltip(formattedColor, hex, x, y);
   } catch (error) {
     console.error('Failed to copy to clipboard:', error);
   }
   cleanup();
 }
 
-function showTooltip(hex: string, x: number, y: number): void {
+function showTooltip(formattedColor: string, hexColor: string, x: number, y: number): void {
   const existingTooltip = document.getElementById('eyedropper-pick-tooltip');
   if (existingTooltip) {
     existingTooltip.remove();
@@ -326,13 +356,13 @@ function showTooltip(hex: string, x: number, y: number): void {
   colorSwatch.style.cssText = `
     width: 14px;
     height: 14px;
-    background: ${hex};
+    background: ${hexColor};
     border-radius: 3px;
     border: 1px solid rgba(255, 255, 255, 0.2);
   `;
 
   const text = document.createElement('span');
-  text.textContent = `Copied ${hex}`;
+  text.textContent = `Copied ${formattedColor}`;
 
   tooltip.appendChild(colorSwatch);
   tooltip.appendChild(text);
