@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Eyedropper Color Picker",
+  "version": "1.0.0",
+  "description": "Pick colors from any webpage with magnifier support",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_title": "Pick a color"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["contentScript.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

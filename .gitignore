@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+*.map
+.env
+.env.local
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

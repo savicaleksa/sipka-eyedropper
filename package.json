@@ -1,0 +1,22 @@
+{
+  "name": "eyedropper-extension",
+  "version": "1.0.0",
+  "description": "Chrome extension with eyedropper tool and magnifier support",
+  "main": "dist/background.js",
+  "scripts": {
+    "build": "node esbuild.config.js",
+    "watch": "node esbuild.config.js --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.37",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.3.0"
+  },
+  "keywords": [
+    "chrome-extension",
+    "eyedropper",
+    "color-picker"
+  ],
+  "license": "MIT"
+}
